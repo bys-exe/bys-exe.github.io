@@ -61,14 +61,14 @@ const latestProjects = (await getCollection("projects"))
                                 <div class="flex items-baseline gap-3">
                                     <time
                                         datetime={post.data.pubDate.toISOString()}
-                                        class="text-sm text-gray-500 shrink-0"
+                                        class="text-sm text-[var(--text)] shrink-0"
                                     >
                                         {post.data.pubDate.toISOString().slice(0, 10)}
                                     </time>
                                     <h3 class="text-base">
                                         <a
                                             href={`/blog/${post.id}`}
-                                            class="hover:text-[var(--accent)] transition-colors"
+                                            class="text-[var(--accent)] underline hover:decoration-dotted transition-colors"
                                         >
                                             {post.data.title}
                                         </a>
