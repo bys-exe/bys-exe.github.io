@@ -2,7 +2,7 @@
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Header from "../components/Header.astro";
-import LastFM from "../components/LastFM.astro";
+import ListenBrainz from "../components/ListenBrainz.astro";
 
 const latestPosts = (await getCollection("blog"))
     .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
@@ -133,7 +133,7 @@ const latestProjects = (await getCollection("projects"))
                 class="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-6 items-start"
             >
                 <div class="min-w-0">
-                    <LastFM />
+                    <ListenBrainz />
                 </div>
                 <div class="min-w-0">
                     <div class="flex flex-col items-center sm:items-end">

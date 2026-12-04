@@ -1,0 +1,345 @@
+---
+const PROFILE_URL = "https://listenbrainz.org/user/bys_exe/";
+---
+
+<div id="lb-widget" class="max-w-[240px] hidden">
+    <div id="lb-now" class="hidden">
+        <p
+            id="lb-status"
+            class="text-[10px] uppercase tracking-widest text-[var(--text-muted)] mb-2"
+        >
+            listening now
+        </p>
+        <a
+            id="lb-track-link"
+            href={PROFILE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group block"
+        >
+            <div class="flex items-center gap-3">
+                <img
+                    id="lb-cover"
+                    alt=""
+                    class="w-12 h-12 rounded-md object-cover shrink-0 hidden"
+                />
+                <div class="min-w-0 flex-1">
+                    <p
+                        id="lb-title"
+                        class="text-sm font-bold overflow-hidden text-[var(--text)] group-hover:text-[var(--accent)] transition-colors"
+                    >
+                        <span id="lb-title-inner" class="marquee-inner"></span>
+                    </p>
+                    <p
+                        id="lb-artist"
+                        class="text-xs overflow-hidden text-[var(--text)]/70"
+                    >
+                        <span id="lb-artist-inner" class="marquee-inner"></span>
+                    </p>
+                    <div
+                        id="lb-progress-track"
+                        class="mt-1.5 h-0.5 w-full bg-[var(--text)]/15 rounded-full overflow-hidden"
+                    >
+                        <div
+                            id="lb-progress-fill"
+                            class="h-full bg-[var(--accent)] rounded-full"
+                            style="width: 0%"
+                        ></div>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div
+        id="lb-top"
+        class="hidden mt-3 pt-3 border-t border-gray-300 dark:border-gray-800"
+    >
+        <p
+            class="text-[10px] uppercase tracking-widest text-[var(--text-muted)] mb-1"
+        >
+            top song
+        </p>
+        <a
+            href={PROFILE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group block"
+        >
+            <p
+                id="lb-top-title"
+                class="text-sm font-bold overflow-hidden text-[var(--text)] group-hover:text-[var(--accent)] transition-colors"
+            >
+                <span id="lb-top-title-inner" class="marquee-inner"></span>
+            </p>
+            <p
+                id="lb-top-artist"
+                class="text-xs overflow-hidden text-[var(--text)]/70"
+            >
+                <span id="lb-top-artist-inner" class="marquee-inner"></span>
+            </p>
+        </a>
+    </div>
+</div>
+
+<style>
+    #lb-progress-fill.indeterminate {
+        width: 40%;
+        animation: lb-indeterminate 1.4s ease-in-out infinite;
+    }
+
+    .marquee-inner {
+        display: inline-block;
+        white-space: nowrap;
+    }
+
+    .marquee-inner.marquee-on {
+        animation: lb-marquee 6s linear infinite alternate;
+    }
+
+    @keyframes lb-marquee {
+        from {
+            transform: translateX(0);
+        }
+        to {
+            transform: translateX(var(--marquee-shift));
+        }
+    }
+
+    @keyframes lb-indeterminate {
+        0% {
+            transform: translateX(-100%);
+        }
+        100% {
+            transform: translateX(250%);
+        }
+    }
+</style>
+
+<script>
+    const USER = "bys_exe";
+    const API = "https://api.listenbrainz.org/1";
+    const PROFILE = `https://listenbrainz.org/user/${USER}/`;
+
+    const widget = document.getElementById("lb-widget");
+    const nowBlock = document.getElementById("lb-now");
+    const cover = document.getElementById("lb-cover") as HTMLImageElement;
+    const titleInner = document.getElementById("lb-title-inner");
+    const artistInner = document.getElementById("lb-artist-inner");
+    const trackLink = document.getElementById(
+        "lb-track-link",
+    ) as HTMLAnchorElement;
+    const progressTrack = document.getElementById("lb-progress-track");
+    const progressFill = document.getElementById("lb-progress-fill");
+    const status = document.getElementById("lb-status");
+    const topBlock = document.getElementById("lb-top");
+    const topTitleInner = document.getElementById("lb-top-title-inner");
+    const topArtistInner = document.getElementById("lb-top-artist-inner");
+
+    if (
+        widget &&
+        nowBlock &&
+        cover &&
+        titleInner &&
+        artistInner &&
+        trackLink &&
+        progressTrack &&
+        progressFill &&
+        status &&
+        topBlock &&
+        topTitleInner &&
+        topArtistInner
+    ) {
+        let currentKey = "";
+        let detectedAt = 0;
+        let durationMs = 0;
+        let isPlaying = false;
+        let rafId = 0;
+
+        // 204 No Content = empty (e.g. stats not generated yet), not an error.
+        const lb = async (path: string) => {
+            const res = await fetch(API + path);
+            if (res.status === 204) return null;
+            return res.json();
+        };
+
+        // ListenBrainz payloads carry no artwork/duration for most scrobblers,
+        // so fall back to the iTunes Search API (free, CORS-enabled).
+        const lookupCache = new Map<
+            string,
+            { artwork?: string; duration?: number }
+        >();
+
+        async function lookup(artist: string, name: string) {
+            const key = `${artist}::${name}`;
+            const cached = lookupCache.get(key);
+            if (cached) return cached;
+            let result: { artwork?: string; duration?: number } = {};
+            try {
+                const res = await fetch(
+                    `https://itunes.apple.com/search?term=${encodeURIComponent(`${artist} ${name}`)}&entity=song&limit=1`,
+                );
+                const data = await res.json();
+                const hit = data?.results?.[0];
+                if (hit) {
+                    if (hit.artworkUrl100) {
+                        result.artwork = String(hit.artworkUrl100).replace(
+                            "100x100bb",
+                            "200x200bb",
+                        );
+                    }
+                    if (hit.trackTimeMillis) {
+                        result.duration = Number(hit.trackTimeMillis);
+                    }
+                }
+            } catch {
+                // artwork/duration are cosmetic; stay silent on failure
+            }
+            lookupCache.set(key, result);
+            return result;
+        }
+
+        function updateMarquee(el: HTMLElement) {
+            const parent = el.parentElement;
+            if (!parent) return;
+            const overflow = el.scrollWidth > parent.clientWidth;
+            if (overflow) {
+                const shift = parent.clientWidth - el.scrollWidth;
+                el.style.setProperty("--marquee-shift", `${shift}px`);
+            }
+            el.classList.toggle("marquee-on", overflow);
+        }
+
+        function animate() {
+            if (!isPlaying || durationMs <= 0) return;
+            const elapsed = Date.now() - detectedAt;
+            const pct = Math.min(elapsed / durationMs, 1);
+            progressFill!.style.width = `${pct * 100}%`;
+            if (pct < 1) {
+                rafId = requestAnimationFrame(animate);
+            }
+        }
+
+        function setProgressMode() {
+            if (!isPlaying) {
+                cancelAnimationFrame(rafId);
+                progressFill!.classList.remove("indeterminate");
+                progressFill!.style.width = "0%";
+                return;
+            }
+            if (durationMs > 0) {
+                progressFill!.classList.remove("indeterminate");
+                cancelAnimationFrame(rafId);
+                animate();
+            } else {
+                cancelAnimationFrame(rafId);
+                progressFill!.classList.add("indeterminate");
+                progressFill!.style.width = "";
+            }
+        }
+
+        function render(listen: any, playing: boolean) {
+            const meta = listen?.track_metadata ?? {};
+            const artist = String(meta.artist_name ?? "");
+            const name = String(meta.track_name ?? "");
+            const key = `${artist}::${name}`;
+            const changed = key !== currentKey;
+
+            titleInner!.textContent = name;
+            artistInner!.textContent = artist;
+            status!.textContent = playing ? "listening now" : "last played";
+            trackLink.href =
+                meta.additional_info?.origin_url || PROFILE;
+
+            if (changed) {
+                currentKey = key;
+                detectedAt = Date.now();
+                durationMs = Number(meta.additional_info?.duration_ms) || 0;
+                cover.classList.add("hidden");
+                cover.removeAttribute("src");
+                updateMarquee(titleInner!);
+                updateMarquee(artistInner!);
+
+                lookup(artist, name).then((info) => {
+                    // a newer track rendered while we were looking this one up
+                    if (key !== currentKey) return;
+                    if (info.artwork) {
+                        cover.src = info.artwork;
+                        cover.classList.remove("hidden");
+                    }
+                    if (!durationMs && info.duration) {
+                        durationMs = info.duration;
+                    }
+                    setProgressMode();
+                });
+            }
+
+            isPlaying = playing;
+            progressTrack!.classList.toggle("hidden", !playing);
+            setProgressMode();
+
+            nowBlock!.classList.remove("hidden");
+            widget!.classList.remove("hidden");
+        }
+
+        async function updateNow() {
+            try {
+                const playing = await lb(`/user/${USER}/playing-now`);
+                const nowListen = playing?.payload?.listens?.[0];
+                if (nowListen?.playing_now) {
+                    render(nowListen, true);
+                    return;
+                }
+
+                const recent = await lb(`/user/${USER}/listens?count=1`);
+                const lastListen = recent?.payload?.listens?.[0];
+                if (lastListen) {
+                    render(lastListen, false);
+                    return;
+                }
+
+                // brand-new account with no scrobbles yet: show nothing
+                // rather than an empty shell
+                nowBlock!.classList.add("hidden");
+                if (topBlock!.classList.contains("hidden")) {
+                    widget!.classList.add("hidden");
+                }
+            } catch (err) {
+                console.error("ListenBrainz widget:", err);
+            }
+        }
+
+        async function updateTop() {
+            try {
+                // no range param = all-time (ListenBrainz default); returns
+                // 204 until the stats job has run for this account
+                const stats = await lb(
+                    `/stats/user/${USER}/recordings?count=1`,
+                );
+                const top = stats?.payload?.recordings?.[0];
+                if (!top) {
+                    topBlock!.classList.add("hidden");
+                    if (nowBlock!.classList.contains("hidden")) {
+                        widget!.classList.add("hidden");
+                    }
+                    return;
+                }
+                topTitleInner!.textContent = String(top.track_name ?? "");
+                const plays = Number(top.listen_count ?? 0);
+                topArtistInner!.textContent =
+                    `${String(top.artist_name ?? "")} · ${plays} play${plays === 1 ? "" : "s"}`;
+                updateMarquee(topTitleInner!);
+                updateMarquee(topArtistInner!);
+                topBlock!.classList.remove("hidden");
+                widget!.classList.remove("hidden");
+            } catch (err) {
+                console.error("ListenBrainz widget (top song):", err);
+            }
+        }
+
+        updateNow();
+        updateTop();
+        setInterval(updateNow, 20000);
+        setInterval(updateTop, 600000);
+    }
+</script>
