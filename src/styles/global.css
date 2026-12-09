@@ -82,6 +82,19 @@ a:hover {
     text-decoration-style: dashed;
 }
 
+/* dotted dot-rule separator (used around images on the about page) */
+.dot-divider {
+    height: 4px;
+    background-image: radial-gradient(
+        circle,
+        var(--text-muted) 1.25px,
+        transparent 1.5px
+    );
+    background-size: 9px 4px;
+    background-position: center;
+    background-repeat: repeat-x;
+}
+
 /* Custom pixel-art cursors (converted from .ani to animated .gif;
    animates in Firefox, static first frame in Chrome) */
 html {
