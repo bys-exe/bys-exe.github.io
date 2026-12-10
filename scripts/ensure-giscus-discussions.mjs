@@ -4,7 +4,7 @@
 import { readdir } from "node:fs/promises";
 
 const [owner, repoName] = process.env.GITHUB_REPOSITORY.split("/");
-const SITE = "https://bys-exe.github.io";
+const SITE = "https://yugasai.dev";
 const CATEGORY = "General";
 const TOKEN = process.env.GH_TOKEN;
 

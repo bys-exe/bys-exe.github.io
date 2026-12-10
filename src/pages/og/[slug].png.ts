@@ -138,7 +138,7 @@ export const GET: APIRoute = async ({ props }) => {
                     </div>
                 </div>
                 <div style="display:flex; font-size:22px; color:#6c7086;">
-                    bys-exe.github.io
+                    yugasai.dev
                 </div>
             </div>
 

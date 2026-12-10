@@ -3,7 +3,7 @@ import { generateRss } from "../lib/rss";
 
 export const GET: APIRoute = async ({ site }) => {
     const base = (
-        site ?? new URL("https://bys-exe.github.io")
+        site ?? new URL("https://yugasai.dev")
     ).toString().replace(/\/$/, "");
 
     return new Response(await generateRss(base, "/index.xml"), {
