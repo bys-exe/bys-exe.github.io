@@ -23,6 +23,7 @@ export const collections = {
       screenshots: z.array(z.string()).optional(),
     }),
   }),
+  // Optional metadata for a loose image or an album folder in src/content/gallery.
   gallery: defineCollection({
     loader: glob({ pattern: "**/*.md", base: "src/content/gallery" }),
     schema: z.object({

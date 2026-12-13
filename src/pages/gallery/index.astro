@@ -2,9 +2,19 @@
 import { Image } from "astro:assets";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import Header from "../../components/Header.astro";
-import { getAlbums } from "../../lib/gallery";
+import GalleryLightbox from "../../components/GalleryLightbox.astro";
+import { getGalleryItems, getLightboxSrc } from "../../lib/gallery";
 
-const albums = await getAlbums();
+const items = await getGalleryItems();
+const singles = items.filter((item) => item.kind === "photo");
+const lightboxSrcs = new Map(
+    await Promise.all(
+        singles.map(
+            async (item) =>
+                [item.slug, await getLightboxSrc(item.cover)] as const,
+        ),
+    ),
+);
 ---
 
 <BaseLayout
@@ -18,52 +28,98 @@ const albums = await getAlbums();
         <main class="py-8">
             <h1 class="text-2xl sm:text-3xl font-bold mb-4">Gallery</h1>
             <p class="text-gray-600 dark:text-gray-400 mb-10">
-                This section of my site contains things i wanted to
-                share :3
+                This section of the site contains things i wanted to
+                share
             </p>
 
             {
-                albums.length === 0 ? (
-                    <p class="text-gray-500">No albums yet.</p>
+                items.length === 0 ? (
+                    <p class="text-gray-500">No photos yet.</p>
                 ) : (
                     <ul class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        {albums.map((album, index) => (
+                        {items.map((item, index) => (
                             <li>
-                                <a
-                                    href={`/gallery/${album.slug}`}
-                                    class="group block rounded-lg border border-gray-300 dark:border-gray-800 overflow-hidden transition-colors hover:border-[var(--accent)]"
-                                >
-                                    <div class="aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900">
-                                        <Image
-                                            src={album.cover.src}
-                                            alt={album.cover.alt}
-                                            widths={[400, 800]}
-                                            sizes="(min-width: 640px) 50vw, 100vw"
-                                            loading={
-                                                index === 0 ? "eager" : "lazy"
-                                            }
-                                            class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                                        />
-                                    </div>
-                                    <div class="p-4">
-                                        <div class="flex items-baseline justify-between gap-3">
-                                            <h2 class="text-lg font-semibold transition-colors group-hover:text-[var(--accent)]">
-                                                {album.title}
-                                            </h2>
-                                            <span class="text-xs text-gray-500 shrink-0">
-                                                {album.photos.length}{" "}
-                                                {album.photos.length === 1
-                                                    ? "photo"
-                                                    : "photos"}
-                                            </span>
+                                {item.kind === "album" ? (
+                                    <a
+                                        href={`/gallery/${item.slug}`}
+                                        class="group block rounded-lg border border-gray-300 dark:border-gray-800 overflow-hidden transition-colors hover:border-[var(--accent)]"
+                                    >
+                                        <div class="aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900">
+                                            <Image
+                                                src={item.cover.src}
+                                                alt={item.cover.alt}
+                                                widths={[400, 800]}
+                                                sizes="(min-width: 640px) 50vw, 100vw"
+                                                loading={
+                                                    index === 0
+                                                        ? "eager"
+                                                        : "lazy"
+                                                }
+                                                class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                            />
                                         </div>
-                                        {album.description && (
-                                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2">
-                                                {album.description}
-                                            </p>
-                                        )}
-                                    </div>
-                                </a>
+                                        <div class="p-4">
+                                            <div class="flex items-baseline justify-between gap-3">
+                                                <h2 class="text-lg font-semibold transition-colors group-hover:text-[var(--accent)]">
+                                                    {item.title}
+                                                </h2>
+                                                <span class="text-xs text-gray-500 shrink-0">
+                                                    {item.photos.length}{" "}
+                                                    {item.photos.length === 1
+                                                        ? "photo"
+                                                        : "photos"}
+                                                </span>
+                                            </div>
+                                            {item.description && (
+                                                <p class="text-sm text-gray-600 dark:text-gray-400 mt-2 line-clamp-2">
+                                                    {item.description}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </a>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        class="gallery-photo group block w-full cursor-zoom-in rounded-lg border border-gray-300 bg-transparent p-0 text-left transition-colors hover:border-[var(--accent)] dark:border-gray-800"
+                                        data-full={lightboxSrcs.get(item.slug) ??
+                                            item.cover.src.src}
+                                        data-alt={item.cover.alt}
+                                        data-caption={item.description
+                                            ? `${item.title}\n${item.description}`
+                                            : item.title}
+                                        aria-label={`Open ${item.title}`}
+                                    >
+                                        <span class="block aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900">
+                                            <Image
+                                                src={item.cover.src}
+                                                alt={item.cover.alt}
+                                                widths={[400, 800]}
+                                                sizes="(min-width: 640px) 50vw, 100vw"
+                                                loading={
+                                                    index === 0
+                                                        ? "eager"
+                                                        : "lazy"
+                                                }
+                                                class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                            />
+                                        </span>
+                                        <span class="block p-4">
+                                            <span class="flex items-baseline justify-between gap-3">
+                                                <span class="text-lg font-semibold transition-colors group-hover:text-[var(--accent)]">
+                                                    {item.title}
+                                                </span>
+                                                <span class="text-xs text-gray-500 shrink-0">
+                                                    photo
+                                                </span>
+                                            </span>
+                                            {item.description && (
+                                                <span class="mt-2 block text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                                                    {item.description}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </button>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -71,4 +127,6 @@ const albums = await getAlbums();
             }
         </main>
     </div>
+
+    <GalleryLightbox />
 </BaseLayout>
