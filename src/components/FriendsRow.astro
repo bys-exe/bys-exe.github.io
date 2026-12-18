@@ -15,37 +15,278 @@ const friends = [
         href: "https://xevrion.dev/",
         avatar: "/friends/xevrion.jpg",
     },
+    {
+        name: "arnesh",
+        href: "https://arneshbanerjee.dev/",
+        avatar: "/friends/arnesh.jpg",
+    },
 ];
 ---
 
-<nav
-    aria-label="Friends"
-    class="flex flex-wrap items-center justify-start gap-3 text-left"
->
-    <span class="shrink-0 text-sm text-[var(--text-muted)]">Friends:</span>
-    <ul class="flex flex-wrap items-center gap-0.5">
+<nav aria-label="Friends" class="friends-row">
+    <span class="friends-label">Friends</span>
+    <ul class="friends-list">
         {
-            friends.map((friend) => (
-                <li>
+            friends.map((friend, index) => (
+                <li class="friend-item" style={`--i: ${index}`}>
                     <a
                         href={friend.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={friend.name}
                         aria-label={friend.name}
-                        class="block h-8 w-8 overflow-hidden rounded-full border border-gray-300 transition-[transform,border-color] duration-150 ease-out hover:relative hover:z-10 hover:scale-[1.35] hover:border-[var(--accent)] focus-visible:relative focus-visible:z-10 focus-visible:scale-[1.35] focus-visible:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] dark:border-gray-700"
+                        class="friend-link"
                     >
-                        <img
-                            src={friend.avatar}
-                            alt=""
-                            width="32"
-                            height="32"
-                            decoding="async"
-                            class="h-full w-full object-cover"
-                        />
+                        <span class="friend-avatar" aria-hidden="true">
+                            <img
+                                src={friend.avatar}
+                                alt=""
+                                width="64"
+                                height="64"
+                                loading="lazy"
+                                decoding="async"
+                                draggable="false"
+                            />
+                        </span>
+                        <svg
+                            class="friend-name"
+                            viewBox="0 0 100 100"
+                            aria-hidden="true"
+                            focusable="false"
+                        >
+                            <path
+                                id={`friend-name-arc-${index}`}
+                                d="M 6 22 A 142 142 0 0 1 94 22"
+                                fill="none"
+                            />
+                            <text>
+                                <textPath
+                                    href={`#friend-name-arc-${index}`}
+                                    startOffset="50%"
+                                    text-anchor="middle"
+                                >
+                                    {friend.name.toUpperCase()}
+                                </textPath>
+                            </text>
+                        </svg>
                     </a>
                 </li>
             ))
         }
     </ul>
 </nav>
+
+<style is:global>
+    .friends-row {
+        /* --step is the distance between two avatar centers, not the overlap.
+           Larger --step = wider visible crescent = easier to hover. */
+        --size: 32px;
+        --step: calc(var(--size) * 0.68);
+        --gap: 3px;
+        --lift: calc(var(--size) * 0.45);
+        --duration: 220ms;
+        --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --friend-mask: radial-gradient(
+            circle at calc(50% - var(--step)) 50%,
+            transparent calc(var(--size) * 0.5 + var(--gap) - 0.5px),
+            #000 calc(var(--size) * 0.5 + var(--gap))
+        );
+
+        display: flex;
+        align-items: flex-end;
+        gap: 0.75rem;
+        width: fit-content;
+        max-width: 100%;
+        /* room for the lift plus the arc of the name */
+        padding-top: calc(var(--size) * 0.85);
+    }
+
+    .friends-label {
+        flex: none;
+        /* line box matches the avatar band, so the text sits dead centre */
+        line-height: var(--size);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .friends-list {
+        display: flex;
+        align-items: flex-end;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    /* Static stacking order: earlier friends stay on top. Never raise an item
+       on hover, or its masked-out area swallows the pointer for its neighbours. */
+    .friend-item {
+        position: relative;
+        flex: none;
+        width: var(--size);
+        height: var(--size);
+        z-index: calc(10 - var(--i));
+    }
+
+    .friend-item + .friend-item {
+        margin-left: calc(var(--step) - var(--size));
+    }
+
+    .friend-link {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        outline: none;
+    }
+
+    .friend-avatar {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        box-sizing: border-box;
+        border: 2px solid var(--bg);
+        border-radius: 50%;
+        background: var(--bg);
+        transform: translateY(0) scale(1);
+        transition:
+            transform var(--duration) var(--spring),
+            opacity var(--duration) ease,
+            -webkit-mask-position var(--duration) var(--ease),
+            mask-position var(--duration) var(--ease);
+        will-change: transform;
+    }
+
+    .friend-item + .friend-item .friend-avatar {
+        -webkit-mask-image: var(--friend-mask);
+        mask-image: var(--friend-mask);
+        -webkit-mask-size: 100% 400%;
+        mask-size: 100% 400%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: 0 calc(var(--size) * -1.5);
+        mask-position: 0 calc(var(--size) * -1.5);
+    }
+
+    .friend-avatar img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        background: var(--bg);
+    }
+
+    /* Keyboard focus only: plain :focus-within also matches a mouse click, which
+       left the avatar stuck in its lifted state after visiting a friend. */
+    /* the hovered avatar rises and keeps its cutout glued to the previous one */
+    .friend-item:hover .friend-avatar,
+    .friend-item:has(> .friend-link:focus-visible) .friend-avatar {
+        transform: translateY(calc(-1 * var(--lift))) scale(1.06);
+        -webkit-mask-position: 0 calc(var(--size) * -1.5 + var(--lift));
+        mask-position: 0 calc(var(--size) * -1.5 + var(--lift));
+    }
+
+    /* the next avatar's cutout follows the lifted one upward */
+    .friend-item:hover + .friend-item .friend-avatar,
+    .friend-item:has(> .friend-link:focus-visible) + .friend-item .friend-avatar {
+        -webkit-mask-position: 0 calc(var(--size) * -1.5 - var(--lift));
+        mask-position: 0 calc(var(--size) * -1.5 - var(--lift));
+    }
+
+    .friends-list:has(.friend-item:hover)
+        .friend-item:not(:hover)
+        .friend-avatar,
+    .friends-list:has(.friend-link:focus-visible)
+        .friend-item:not(:has(> .friend-link:focus-visible))
+        .friend-avatar {
+        opacity: 0.6;
+    }
+
+    .friend-name {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 180%;
+        height: 180%;
+        overflow: visible;
+        opacity: 0;
+        filter: blur(4px);
+        transform: translate(-50%, -50%) translateY(3px) scale(0.96);
+        transform-origin: 50% 50%;
+        pointer-events: none;
+        transition:
+            opacity var(--duration) ease,
+            filter var(--duration) ease,
+            transform var(--duration) var(--spring);
+        will-change: transform, opacity;
+    }
+
+    .friend-name text {
+        fill: var(--text);
+        font-family: var(--font-sans);
+        font-size: 17px;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+    }
+
+    .friend-item:hover .friend-name,
+    .friend-item:has(> .friend-link:focus-visible) .friend-name {
+        opacity: 1;
+        filter: blur(0);
+        transform: translate(-50%, -50%) translateY(calc(-1 * var(--lift)))
+            scale(1);
+    }
+
+    .friend-link::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(0) scale(1);
+        transition:
+            opacity 160ms ease,
+            transform var(--duration) var(--spring);
+    }
+
+    .friend-link:focus-visible::after {
+        opacity: 1;
+        transform: translateY(calc(-1 * var(--lift))) scale(1.06);
+        box-shadow:
+            0 0 0 2px var(--bg),
+            0 0 0 4px var(--accent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .friend-avatar,
+        .friend-name,
+        .friend-link::after {
+            transition: none;
+        }
+
+        .friend-item:hover .friend-avatar,
+        .friend-item:has(> .friend-link:focus-visible) .friend-avatar,
+        .friend-item:hover + .friend-item .friend-avatar,
+        .friend-item:has(> .friend-link:focus-visible)
+            + .friend-item
+            .friend-avatar {
+            transform: none;
+            -webkit-mask-position: 0 calc(var(--size) * -1.5);
+            mask-position: 0 calc(var(--size) * -1.5);
+        }
+
+        .friend-item:hover .friend-name,
+        .friend-item:has(> .friend-link:focus-visible) .friend-name {
+            transform: translate(-50%, -50%);
+            filter: none;
+        }
+
+        .friend-link:focus-visible::after {
+            transform: none;
+        }
+    }
+</style>
